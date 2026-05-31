@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>古代攻城投石机力学模拟</title>
+    <script src="weapon-mechanics.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 15px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        h1 {
+            color: #ffd700;
+            font-size: 28px;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            color: #888;
+            font-size: 14px;
+        }
+        .main-content {
+            display: flex;
+            gap: 15px;
+        }
+        .canvas-container {
+            flex: 1;
+            background: linear-gradient(to bottom, #87ceeb 0%, #87ceeb 60%, #228b22 60%, #228b22 100%);
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 650px;
+        }
+        .canvas-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #ffd700;
+        }
+        .control-panel {
+            width: 340px;
+            background: rgba(30, 30, 50, 0.95);
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            max-height: 650px;
+            overflow-y: auto;
+        }
+        .control-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        .control-panel::-webkit-scrollbar-thumb {
+            background: #ffd700;
+            border-radius: 3px;
+        }
+        .section-title {
+            color: #ffd700;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #ffd700;
+        }
+        .control-group {
+            margin-bottom: 12px;
+        }
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #aaa;
+            font-size: 13px;
+        }
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #333;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffd700;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+        .control-group .value-display {
+            text-align: right;
+            font-size: 12px;
+            color: #ffd700;
+            margin-top: 3px;
+        }
+        select, input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: none;
+            border-radius: 5px;
+            background: #333;
+            color: #fff;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        button {
+            flex: 1;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #ff4444, #cc0000);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255, 68, 68, 0.5);
+        }
+        .btn-primary:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-secondary {
+            background: linear-gradient(135deg, #4488ff, #2266cc);
+            color: white;
+        }
+        .btn-secondary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(68, 136, 255, 0.5);
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #44ff88, #22cc66);
+            color: #1a1a2e;
+        }
+        .btn-success:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(68, 255, 136, 0.5);
+        }
+        .stats-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 15px;
+        }
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 12px;
+        }
+        .stat-value {
+            color: #ffd700;
+            font-weight: bold;
+        }
+        .wall-health {
+            margin-top: 10px;
+        }
+        .health-bar {
+            width: 100%;
+            height: 18px;
+            background: #333;
+            border-radius: 9px;
+            overflow: hidden;
+        }
+        .health-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff4444, #44ff88);
+            transition: width 0.3s;
+        }
+        .health-text {
+            text-align: center;
+            font-size: 11px;
+            margin-top: 3px;
+            color: #aaa;
+        }
+        .weapon-card {
+            background: rgba(255, 215, 0, 0.1);
+            border: 1px solid #ffd700;
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+        .weapon-card h4 {
+            color: #ffd700;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .weapon-card .desc {
+            color: #aaa;
+            font-size: 11px;
+            margin-bottom: 5px;
+        }
+        .weapon-card .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            font-size: 11px;
+        }
+        .comparison-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+        .comparison-bar {
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 5px;
+            position: relative;
+        }
+        .comparison-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4488ff, #ffd700);
+            transition: width 0.5s;
+        }
+        .comparison-label {
+            position: absolute;
+            top: 0;
+            left: 8px;
+            line-height: 20px;
+            font-size: 11px;
+            color: white;
+            text-shadow: 0 0 3px #000;
+        }
+        .comparison-value {
+            position: absolute;
+            top: 0;
+            right: 8px;
+            line-height: 20px;
+            font-size: 11px;
+            color: #ffd700;
+            font-weight: bold;
+        }
+        .trajectory-preview {
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 6px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+        .preview-canvas {
+            width: 100%;
+            height: 80px;
+            background: #1a1a2e;
+            border-radius: 4px;
+        }
+        .toggle-option {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .toggle-option input[type="checkbox"] {
+            margin-right: 8px;
+            width: 16px;
+            height: 16px;
+        }
+        .toggle-option label {
+            font-size: 12px;
+            color: #aaa;
+            cursor: pointer;
+        }
+        .tabs {
+            display: flex;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #333;
+        }
+        .tab {
+            flex: 1;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 12px;
+            color: #888;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .tab.active {
+            color: #ffd700;
+            border-bottom-color: #ffd700;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .energy-display {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .energy-bar {
+            flex: 1;
+            text-align: center;
+        }
+        .energy-bar .bar {
+            height: 40px;
+            background: #333;
+            border-radius: 5px;
+            overflow: hidden;
+            position: relative;
+        }
+        .energy-bar .fill {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            transition: height 0.5s;
+        }
+        .energy-bar.potential .fill {
+            background: linear-gradient(to top, #ff4444, #ffaa00);
+        }
+        .energy-bar.kinetic .fill {
+            background: linear-gradient(to top, #4488ff, #00ffff);
+        }
+        .energy-bar-label {
+            font-size: 10px;
+            color: #aaa;
+            margin-top: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏰 古代攻城投石机力学模拟</h1>
+            <div class="subtitle">基于刚体动力学的古代兵器性能分析系统 | v2.0</div>
+        </div>
+        
+        <div class="main-content">
+            <div class="canvas-container">
+                <div class="canvas-overlay">
+                    <div id="currentWeaponDisplay">当前兵器: 自定义配置</div>
+                    <div id="energyDisplay">势能: 0 kJ | 动能: 0 kJ</div>
+                </div>
+                <canvas id="gameCanvas"></canvas>
+            </div>
+            
+            <div class="control-panel">
+                <div class="tabs">
+                    <div class="tab active" data-tab="control">参数控制</div>
+                    <div class="tab" data-tab="weapon">古代兵器</div>
+                    <div class="tab" data-tab="compare">性能对比</div>
+                </div>
+                
+                <div class="tab-content active" id="tab-control">
+                    <div class="section-title">⚙️ 投石机参数</div>
+                    
+                    <input type="text" id="weaponName" placeholder="兵器名称" value="神威投石机">
+                    
+                    <div class="control-group">
+                        <label>配重 (kg)</label>
+                        <input type="range" id="counterweight" min="100" max="5000" value="800" step="50">
+                        <div class="value-display" id="counterweightValue">800 kg</div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>臂长 (m)</label>
+                        <input type="range" id="armLength" min="5" max="25" value="12" step="0.5">
+                        <div class="value-display" id="armLengthValue">12 m</div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>弹丸重量 (kg)</label>
+                        <input type="range" id="projectileWeight" min="20" max="300" value="60" step="5">
+                        <div class="value-display" id="projectileWeightValue">60 kg</div>
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>发射角度 (°)</label>
+                        <input type="range" id="launchAngle" min="20" max="80" value="45" step="1">
+                        <div class="value-display" id="launchAngleValue">45°</div>
+                    </div>
+                    
+                    <div class="toggle-option">
+                        <input type="checkbox" id="airResistance" checked>
+                        <label for="airResistance">启用空气阻力</label>
+                    </div>
+                    
+                    <div class="section-title">📊 实时性能</div>
+                    <div class="stats-panel">
+                        <div class="stat-item">
+                            <span>预计射程:</span>
+                            <span class="stat-value" id="predictedRange">0 m</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>预计威力:</span>
+                            <span class="stat-value" id="predictedPower">0 kJ</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>最大高度:</span>
+                            <span class="stat-value" id="maxHeight">0 m</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>释放速度:</span>
+                            <span class="stat-value" id="releaseVelocity">0 m/s</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>能量效率:</span>
+                            <span class="stat-value" id="efficiency">0%</span>
+                        </div>
+                        
+                        <div class="energy-display">
+                            <div class="energy-bar potential">
+                                <div class="bar">
+                                    <div class="fill" id="potentialBar" style="height: 0%"></div>
+                                </div>
+                                <div class="energy-bar-label">势能</div>
+                            </div>
+                            <div class="energy-bar kinetic">
+                                <div class="bar">
+                                    <div class="fill" id="kineticBar" style="height: 0%"></div>
+                                </div>
+                                <div class="energy-bar-label">动能</div>
+                            </div>
+                        </div>
+                        
+                        <div class="wall-health">
+                            <label>城墙耐久度</label>
+                            <div class="health-bar">
+                                <div class="health-fill" id="wallHealthBar" style="width: 100%"></div>
+                            </div>
+                            <div class="health-text" id="wallHealthText">100 / 100</div>
+                        </div>
+                    </div>
+                    
+                    <div class="section-title">🎯 弹道预览</div>
+                    <div class="trajectory-preview">
+                        <canvas class="preview-canvas" id="trajectoryPreview"></canvas>
+                    </div>
+                    
+                    <div class="btn-group">
+                        <button class="btn-primary" id="fireBtn">🔥 发射</button>
+                        <button class="btn-secondary" id="resetBtn">🔄 重置</button>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn-success" id="saveBtn">💾 保存配置</button>
+                        <button class="btn-secondary" id="testBtn">🧪 批量测试</button>
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tab-weapon">
+                    <div class="section-title">🏺 古代兵器库</div>
+                    <select id="ancientWeaponSelect">
+                        <option value="">选择古代兵器...</option>
+                    </select>
+                    
+                    <div id="weaponDetail" class="weapon-card" style="display: none;">
+                        <h4 id="weaponDetailName"></h4>
+                        <div class="desc" id="weaponDetailDesc"></div>
+                        <div class="stats">
+                            <div>时代: <span class="stat-value" id="weaponEra"></span></div>
+                            <div>产地: <span class="stat-value" id="weaponOrigin"></span></div>
+                            <div>配重: <span class="stat-value" id="weaponCw"></span></div>
+                            <div>臂长: <span class="stat-value" id="weaponArm"></span></div>
+                            <div>弹重: <span class="stat-value" id="weaponProj"></span></div>
+                            <div>威力: <span class="stat-value" id="weaponDamage"></span></div>
+                        </div>
+                        <button class="btn-success" id="applyWeaponBtn" style="width: 100%; margin-top: 10px;">
+                            应用此兵器参数
+                        </button>
+                    </div>
+                    
+                    <div class="section-title">📜 弹道历史</div>
+                    <div id="historyList" style="max-height: 200px; overflow-y: auto; font-size: 11px;">
+                    </div>
+                </div>
+                
+                <div class="tab-content" id="tab-compare">
+                    <div class="section-title">📈 古代兵器综合对比</div>
+                    <div id="ancientComparison" class="comparison-panel">
+                        <div style="text-align: center; color: #888; font-size: 12px;">
+                            点击下方按钮获取对比数据
+                        </div>
+                    </div>
+                    
+                    <button class="btn-secondary" id="loadCompareBtn" style="width: 100%; margin-bottom: 15px;">
+                        📊 加载对比数据
+                    </button>
+                    
+                    <div class="section-title">📋 系统统计</div>
+                    <div class="stats-panel">
+                        <div class="stat-item">
+                            <span>古代兵器数量:</span>
+                            <span class="stat-value" id="statAncient">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>用户兵器数量:</span>
+                            <span class="stat-value" id="statUser">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>总发射次数:</span>
+                            <span class="stat-value" id="statTotal">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>平均威力:</span>
+                            <span class="stat-value" id="statAvgPower">0 kJ</span>
+                        </div>
+                        <div class="stat-item">
+                            <span>最远射程:</span>
+                            <span class="stat-value" id="statMaxRange">0 m</span>
+                        </div>
+                    </div>
+                    
+                    <button class="btn-secondary" id="loadStatsBtn" style="width: 100%;">
+                        📋 刷新统计数据
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const previewCanvas = document.getElementById('trajectoryPreview');
+        const previewCtx = previewCanvas.getContext('2d');
+        
+        function resizeCanvas() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            previewCanvas.width = previewCanvas.offsetWidth;
+            previewCanvas.height = previewCanvas.offsetHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const SCALE = 5;
+        const framework = new WeaponMechanics.WeaponMechanicsFramework();
+        const trebuchetModel = framework.createTrebuchet('main', {
+            counterweight: 800,
+            armLength: 12,
+            projectileMass: 60,
+            launchAngle: 45
+        });
+
+        let state = {
+            counterweight: 800,
+            armLength: 12,
+            projectileWeight: 60,
+            launchAngle: 45,
+            isFiring: false,
+            projectile: null,
+            wallHealth: 100,
+            wallMaxHealth: 100,
+            wallDamageBlocks: [],
+            trajectory: [],
+            currentWeaponId: null,
+            ancientWeaponId: null,
+            airResistanceEnabled: true,
+            animationFrame: 0,
+            armAnimationProgress: 0,
+            isArmAnimating: false,
+            targetArmAngle: 0
+        };
+
+        const trebuchet = {
+            x: 180,
+            groundY: 0,
+            pivotY: 0,
+            armAngle: 0
+        };
+
+        const wall = {
+            x: 700,
+            width: 80,
+            height: 150,
+            health: 100
+        };
+
+        let ancientWeapons = [];
+
+        const counterweightSlider = document.getElementById('counterweight');
+        const armLengthSlider = document.getElementById('armLength');
+        const projectileWeightSlider = document.getElementById('projectileWeight');
+        const launchAngleSlider = document.getElementById('launchAngle');
+        const fireBtn = document.getElementById('fireBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const testBtn = document.getElementById('testBtn');
+        const airResistanceCheck = document.getElementById('airResistance');
+
+        function calculatePhysics() {
+            trebuchetModel.updateConfig({
+                counterweight: state.counterweight,
+                armLength: state.armLength,
+                projectileMass: state.projectileWeight,
+                launchAngle: state.launchAngle
+            });
+            
+            const physics = trebuchetModel.calculateLaunchPhysics();
+            trebuchetModel.trajectory.airResistance.enabled = state.airResistanceEnabled;
+            
+            return {
+                releaseVelocity: physics.releaseVelocity,
+                v0x: physics.vx,
+                v0y: physics.vy,
+                range: physics.range,
+                maxHeight: physics.maxHeight,
+                impactPower: physics.impactPower,
+                impactVelocity: physics.impactVelocity,
+                impactAngle: Math.atan2(physics.vy + WeaponMechanics.CONSTANTS.GRAVITY * physics.timeOfFlight, physics.vx),
+                timeOfFlight: physics.timeOfFlight,
+                launchHeight: physics.launchHeight,
+                potentialEnergy: physics.potentialEnergy,
+                kineticEnergy: physics.kineticEnergy,
+                efficiency: physics.efficiency,
+                counterweightDrop: physics.counterweightDrop
+            };
+        }
+
+        function updateStats() {
+            const physics = calculatePhysics();
+            document.getElementById('predictedRange').textContent = physics.range.toFixed(1) + ' m';
+            document.getElementById('predictedPower').textContent = physics.impactPower.toFixed(1) + ' kJ';
+            document.getElementById('maxHeight').textContent = physics.maxHeight.toFixed(1) + ' m';
+            document.getElementById('releaseVelocity').textContent = physics.releaseVelocity.toFixed(1) + ' m/s';
+            document.getElementById('efficiency').textContent = (physics.efficiency * 100).toFixed(1) + '%';
+            
+            const maxEnergy = Math.max(physics.potentialEnergy, physics.kineticEnergy, 1);
+            document.getElementById('potentialBar').style.height = (physics.potentialEnergy / maxEnergy * 100) + '%';
+            document.getElementById('kineticBar').style.height = (physics.kineticEnergy / maxEnergy * 100) + '%';
+            
+            document.getElementById('energyDisplay').textContent = 
+                `势能: ${(physics.potentialEnergy / 1000).toFixed(1)} kJ | 动能: ${(physics.kineticEnergy / 1000).toFixed(1)} kJ`;
+            
+            updateTrajectoryPreview(physics);
+        }
+
+        function updateTrajectoryPreview(physics) {
+            previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+            
+            const w = previewCanvas.width;
+            const h = previewCanvas.height;
+            
+            previewCtx.strokeStyle = 'rgba(255, 215, 0, 0.2)';
+            previewCtx.lineWidth = 1;
+            for (let i = 0; i < w; i += 30) {
+                previewCtx.beginPath();
+                previewCtx.moveTo(i, 0);
+                previewCtx.lineTo(i, h);
+                previewCtx.stroke();
+            }
+            for (let i = 0; i < h; i += 20) {
+                previewCtx.beginPath();
+                previewCtx.moveTo(0, i);
+                previewCtx.lineTo(w, i);
+                previewCtx.stroke();
+            }
+            
+            const maxRange = Math.max(physics.range * SCALE, 100);
+            const maxHeight = Math.max(physics.maxHeight * SCALE, 50);
+            const scaleX = w / maxRange;
+            const scaleY = (h - 10) / maxHeight;
+            
+            previewCtx.strokeStyle = '#ffd700';
+            previewCtx.lineWidth = 2;
+            previewCtx.beginPath();
+            
+            const g = WeaponMechanics.CONSTANTS.GRAVITY;
+            const vx = physics.v0x;
+            const vy = physics.v0y;
+            const launchH = physics.launchHeight * SCALE;
+            
+            let first = true;
+            for (let t = 0; t <= physics.timeOfFlight; t += 0.05) {
+                const x = vx * t * SCALE * scaleX;
+                const y = h - (launchH + vy * t - 0.5 * g * t * t) * SCALE * scaleY;
+                
+                if (first) {
+                    previewCtx.moveTo(x, y);
+                    first = false;
+                } else {
+                    previewCtx.lineTo(x, y);
+                }
+            }
+            previewCtx.stroke();
+            
+            previewCtx.fillStyle = '#ff4444';
+            previewCtx.beginPath();
+            previewCtx.arc(2, h - launchH * scaleY, 4, 0, Math.PI * 2);
+            previewCtx.fill();
+            
+            previewCtx.fillStyle = '#44ff88';
+            const impactX = vx * physics.timeOfFlight * SCALE * scaleX;
+            previewCtx.beginPath();
+            previewCtx.arc(Math.min(impactX, w - 5), h - 5, 4, 0, Math.PI * 2);
+            previewCtx.fill();
+        }
+
+        function drawBackground() {
+            const groundY = canvas.height * 0.72;
+            trebuchet.groundY = groundY;
+            trebuchet.pivotY = groundY - 80;
+
+            const skyGradient = ctx.createLinearGradient(0, 0, 0, groundY);
+            skyGradient.addColorStop(0, '#4a90c2');
+            skyGradient.addColorStop(0.5, '#7ab8e0');
+            skyGradient.addColorStop(1, '#b8d4e8');
+            ctx.fillStyle = skyGradient;
+            ctx.fillRect(0, 0, canvas.width, groundY);
+
+            const groundGradient = ctx.createLinearGradient(0, groundY, 0, canvas.height);
+            groundGradient.addColorStop(0, '#2d5a2d');
+            groundGradient.addColorStop(0.3, '#3d7a3d');
+            groundGradient.addColorStop(1, '#1a3a1a');
+            ctx.fillStyle = groundGradient;
+            ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+
+            ctx.fillStyle = 'rgba(255, 200, 50, 0.9)';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 120, 80, 45, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(255, 220, 100, 0.3)';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 120, 80, 65, 0, Math.PI * 2);
+            ctx.fill();
+
+            drawCloud(150, 70, 0.8);
+            drawCloud(400, 120, 1);
+            drawCloud(650, 60, 0.9);
+
+            ctx.fillStyle = '#4a6741';
+            for (let i = 0; i < canvas.width; i += 15) {
+                const h = 5 + Math.sin(i * 0.1 + Date.now() * 0.001) * 3;
+                ctx.fillRect(i, groundY - h, 8, h);
+            }
+        }
+
+        function drawCloud(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 25, 0, Math.PI * 2);
+            ctx.arc(25, 0, 22, 0, Math.PI * 2);
+            ctx.arc(50, 0, 25, 0, Math.PI * 2);
+            ctx.arc(12, -18, 20, 0, Math.PI * 2);
+            ctx.arc(38, -18, 20, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawTrebuchet() {
+            const x = trebuchet.x;
+            const groundY = trebuchet.groundY;
+            const pivotY = trebuchet.pivotY;
+            const armLength = state.armLength * SCALE;
+
+            ctx.fillStyle = '#5a3d2b';
+            ctx.beginPath();
+            ctx.moveTo(x - 50, groundY);
+            ctx.lineTo(x - 35, groundY - 50);
+            ctx.lineTo(x + 35, groundY - 50);
+            ctx.lineTo(x + 50, groundY);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#4a2d1b';
+            ctx.fillRect(x - 55, groundY - 55, 110, 15);
+
+            ctx.fillStyle = '#6a4d3b';
+            ctx.beginPath();
+            ctx.moveTo(x - 35, groundY - 50);
+            ctx.lineTo(x - 15, pivotY);
+            ctx.lineTo(x + 15, pivotY);
+            ctx.lineTo(x + 35, groundY - 50);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#8b4513';
+            ctx.fillRect(x - 60, pivotY - 8, 120, 16);
+            
+            ctx.fillStyle = '#5a2d0b';
+            ctx.fillRect(x - 60, pivotY - 8, 120, 4);
+
+            let targetAngle = state.isArmAnimating 
+                ? (-Math.PI / 6 + state.armAnimationProgress * (state.targetArmAngle + Math.PI / 6))
+                : (state.isFiring ? trebuchet.armAngle : -Math.PI / 6);
+
+            ctx.save();
+            ctx.translate(x, pivotY);
+            ctx.rotate(targetAngle);
+
+            ctx.fillStyle = '#6b4423';
+            ctx.fillRect(-8, -armLength * 0.6, 16, armLength);
+
+            ctx.fillStyle = '#8b6914';
+            ctx.fillRect(-10, -armLength * 0.6, 20, 5);
+
+            const cwSize = Math.sqrt(state.counterweight) * 0.4;
+            const cwGradient = ctx.createLinearGradient(-cwSize/2, -armLength * 0.6 - cwSize, cwSize/2, -armLength * 0.6);
+            cwGradient.addColorStop(0, '#555');
+            cwGradient.addColorStop(0.5, '#888');
+            cwGradient.addColorStop(1, '#444');
+            ctx.fillStyle = cwGradient;
+            ctx.fillRect(-cwSize/2, -armLength * 0.6 - cwSize, cwSize, cwSize);
+            
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.fillRect(-cwSize/2, -armLength * 0.6 - cwSize, cwSize, 5);
+
+            ctx.fillStyle = '#4a3020';
+            ctx.beginPath();
+            ctx.moveTo(-12, armLength * 0.4);
+            ctx.lineTo(0, armLength * 0.4 + 25);
+            ctx.lineTo(12, armLength * 0.4);
+            ctx.closePath();
+            ctx.fill();
+
+            if (!state.projectile || state.isArmAnimating) {
+                const projRadius = Math.sqrt(state.projectileWeight) * 0.6;
+                ctx.fillStyle = '#8b4513';
+                ctx.beginPath();
+                ctx.arc(0, armLength * 0.4 + 10, projRadius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#a0522d';
+                ctx.beginPath();
+                ctx.arc(-projRadius * 0.3, armLength * 0.4 + 7, projRadius * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+
+            ctx.fillStyle = '#3a2a1a';
+            ctx.fillRect(x - 65, groundY - 10, 130, 10);
+        }
+
+        function drawWall() {
+            const wallX = wall.x;
+            const wallY = trebuchet.groundY - wall.height;
+            const wallWidth = wall.width;
+            const wallHeight = wall.height;
+            const damageRatio = 1 - state.wallHealth / state.wallMaxHealth;
+
+            const wallGradient = ctx.createLinearGradient(wallX, wallY, wallX + wallWidth, wallY);
+            wallGradient.addColorStop(0, '#707070');
+            wallGradient.addColorStop(0.5, '#909090');
+            wallGradient.addColorStop(1, '#606060');
+            ctx.fillStyle = wallGradient;
+            ctx.fillRect(wallX, wallY, wallWidth, wallHeight);
+
+            ctx.strokeStyle = '#4a4a4a';
+            ctx.lineWidth = 1.5;
+            const brickHeight = 15;
+            const brickWidth = 40;
+            
+            for (let row = 0; row < wallHeight / brickHeight; row++) {
+                const offset = row % 2 === 0 ? 0 : brickWidth / 2;
+                for (let col = -1; col < wallWidth / brickWidth + 1; col++) {
+                    const bx = wallX + col * brickWidth + offset;
+                    const by = wallY + row * brickHeight;
+                    
+                    if (damageRatio > 0.3 && Math.random() < damageRatio * 0.3) {
+                        continue;
+                    }
+                    
+                    ctx.strokeRect(bx, by, brickWidth, brickHeight);
+                    
+                    if (damageRatio > 0.2) {
+                        ctx.fillStyle = `rgba(0,0,0,${damageRatio * 0.3})`;
+                        ctx.fillRect(bx + 2, by + 2, brickWidth - 4, brickHeight - 4);
+                    }
+                }
+            }
+
+            ctx.fillStyle = '#505050';
+            ctx.fillRect(wallX - 10, wallY - 12, wallWidth + 20, 12);
+            
+            ctx.fillStyle = '#606060';
+            for (let i = 0; i < wallWidth + 20; i += 15) {
+                ctx.beginPath();
+                ctx.moveTo(wallX - 10 + i, wallY - 12);
+                ctx.lineTo(wallX - 5 + i, wallY - 20);
+                ctx.lineTo(wallX + i, wallY - 12);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            state.wallDamageBlocks.forEach(block => {
+                ctx.save();
+                ctx.translate(block.x, block.y);
+                ctx.rotate(block.rotation || 0);
+                
+                const grad = ctx.createLinearGradient(0, 0, block.size, block.size);
+                grad.addColorStop(0, '#888');
+                grad.addColorStop(1, '#555');
+                ctx.fillStyle = grad;
+                ctx.fillRect(-block.size/2, -block.size/2, block.size, block.size);
+                ctx.restore();
+            });
+
+            if (damageRatio > 0.25) {
+                ctx.strokeStyle = '#3a3a3a';
+                ctx.lineWidth = 2 + damageRatio * 3;
+                ctx.beginPath();
+                ctx.moveTo(wallX + wallWidth * 0.3, wallY);
+                ctx.bezierCurveTo(
+                    wallX + wallWidth * 0.35, wallY + wallHeight * 0.3,
+                    wallX + wallWidth * 0.25, wallY + wallHeight * 0.6,
+                    wallX + wallWidth * 0.3, wallY + wallHeight
+                );
+                ctx.stroke();
+            }
+            if (damageRatio > 0.5) {
+                ctx.beginPath();
+                ctx.moveTo(wallX + wallWidth * 0.7, wallY);
+                ctx.bezierCurveTo(
+                    wallX + wallWidth * 0.65, wallY + wallHeight * 0.4,
+                    wallX + wallWidth * 0.75, wallY + wallHeight * 0.7,
+                    wallX + wallWidth * 0.7, wallY + wallHeight
+                );
+                ctx.stroke();
+            }
+            if (damageRatio > 0.75) {
+                ctx.beginPath();
+                ctx.moveTo(wallX + wallWidth * 0.5, wallY);
+                ctx.lineTo(wallX + wallWidth * 0.5, wallY + wallHeight);
+                ctx.stroke();
+            }
+
+            if (damageRatio > 0.6) {
+                ctx.fillStyle = 'rgba(150, 100, 50, 0.5)';
+                ctx.beginPath();
+                ctx.ellipse(wallX + wallWidth / 2, wallY + wallHeight + 5, wallWidth * 0.4, 15, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawProjectile() {
+            if (state.projectile) {
+                const p = state.projectile;
+                
+                if (state.trajectory.length > 1) {
+                    ctx.strokeStyle = 'rgba(255, 100, 0, 0.6)';
+                    ctx.lineWidth = 4;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    state.trajectory.forEach((point, i) => {
+                        if (i === 0) ctx.moveTo(point.x, point.y);
+                        else ctx.lineTo(point.x, point.y);
+                    });
+                    ctx.stroke();
+                    
+                    ctx.strokeStyle = 'rgba(255, 200, 50, 0.3)';
+                    ctx.lineWidth = 10;
+                    ctx.stroke();
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                
+                ctx.fillStyle = 'rgba(255, 150, 50, 0.4)';
+                ctx.beginPath();
+                ctx.arc(-p.vx * 0.5, -p.vy * 0.5, p.radius * 1.8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = 'rgba(255, 200, 100, 0.3)';
+                ctx.beginPath();
+                ctx.arc(-p.vx, -p.vy, p.radius * 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                const projGradient = ctx.createRadialGradient(-p.radius * 0.3, -p.radius * 0.3, 0, 0, 0, p.radius);
+                projGradient.addColorStop(0, '#a0522d');
+                projGradient.addColorStop(0.5, '#8b4513');
+                projGradient.addColorStop(1, '#5d2e0c');
+                ctx.fillStyle = projGradient;
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#6b3a10';
+                ctx.beginPath();
+                ctx.arc(p.radius * 0.2, p.radius * 0.1, p.radius * 0.15, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function animateDamageBlocks() {
+            state.wallDamageBlocks = state.wallDamageBlocks.filter(block => {
+                block.vy += 0.5;
+                block.vx *= 0.99;
+                block.x += block.vx;
+                block.y += block.vy;
+                block.rotation = (block.rotation || 0) + (block.rotSpeed || 0);
+                return block.y < trebuchet.groundY + 50;
+            });
+        }
+
+        function fire() {
+            if (state.isFiring || state.isArmAnimating) return;
+
+            state.isFiring = true;
+            state.isArmAnimating = true;
+            state.armAnimationProgress = 0;
+            fireBtn.disabled = true;
+            
+            const physics = calculatePhysics();
+            state.targetArmAngle = state.launchAngle * Math.PI / 180 - Math.PI / 6;
+            
+            const startTime = Date.now();
+            const duration = 600;
+            
+            function animateArm() {
+                const elapsed = Date.now() - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                state.armAnimationProgress = 1 - Math.pow(1 - progress, 3);
+                trebuchet.armAngle = -Math.PI / 6 + state.armAnimationProgress * (state.targetArmAngle + Math.PI / 6);
+                
+                if (progress < 1) {
+                    requestAnimationFrame(animateArm);
+                } else {
+                    state.isArmAnimating = false;
+                    setTimeout(launchProjectile, 80);
+                }
+            }
+            animateArm();
+        }
+
+        function launchProjectile() {
+            const physics = calculatePhysics();
+            const angle = state.launchAngle * Math.PI / 180;
+            const armLength = state.armLength * SCALE;
+            const projectileArmRatio = 0.4;
+            
+            const startX = trebuchet.x + Math.cos(angle - Math.PI / 6) * armLength * projectileArmRatio;
+            const startY = trebuchet.pivotY + Math.sin(angle - Math.PI / 6) * armLength * projectileArmRatio;
+
+            state.projectile = {
+                x: startX,
+                y: startY,
+                vx: physics.v0x * SCALE / 10,
+                vy: -physics.v0y * SCALE / 10,
+                radius: Math.sqrt(state.projectileWeight) * 0.7,
+                mass: state.projectileWeight,
+                power: physics.impactPower
+            };
+
+            state.trajectory = [{ x: startX, y: startY }];
+            
+            animateProjectile();
+        }
+
+        function animateProjectile() {
+            const gravity = WeaponMechanics.CONSTANTS.GRAVITY * SCALE / 100;
+            const dt = 0.016;
+            let hitWall = false;
+            let wallDamage = 0;
+            let impactData = null;
+
+            function animate() {
+                if (!state.projectile) return;
+
+                const p = state.projectile;
+                
+                if (state.airResistanceEnabled) {
+                    const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+                    if (speed > 0.01) {
+                        const drag = 0.001 * speed * speed;
+                        p.vx -= (p.vx / speed) * drag * dt;
+                        p.vy -= (p.vy / speed) * drag * dt;
+                    }
+                }
+                
+                p.vy += gravity * dt * 60;
+                p.x += p.vx * dt * 60;
+                p.y += p.vy * dt * 60;
+
+                state.trajectory.push({ x: p.x, y: p.y });
+
+                const wallLeft = wall.x;
+                const wallRight = wall.x + wall.width;
+                const wallTop = trebuchet.groundY - wall.height;
+                const wallBottom = trebuchet.groundY;
+
+                if (p.x + p.radius > wallLeft && p.x - p.radius < wallRight &&
+                    p.y + p.radius > wallTop && p.y - p.radius < wallBottom) {
+                    
+                    hitWall = true;
+                    const impactAngle = Math.abs(Math.atan2(p.vy, p.vx));
+                    const impactSpeed = Math.sqrt(p.vx * p.vx + p.vy * p.vy) * 10 / SCALE;
+                    const impactKE = 0.5 * p.mass * impactSpeed * impactSpeed;
+                    
+                    const angleFactor = 1 + Math.sin(impactAngle) * 2;
+                    const massFactor = 1 + (p.mass / 100);
+                    wallDamage = (p.power / 8) * angleFactor * massFactor;
+                    
+                    state.wallHealth = Math.max(0, state.wallHealth - wallDamage);
+                    
+                    const debrisCount = Math.floor(15 + wallDamage / 2);
+                    for (let i = 0; i < debrisCount; i++) {
+                        state.wallDamageBlocks.push({
+                            x: p.x + (Math.random() - 0.5) * 80,
+                            y: p.y + (Math.random() - 0.5) * 80,
+                            vx: p.vx * 0.2 + (Math.random() - 0.5) * 15,
+                            vy: p.vy * 0.2 + (Math.random() - 0.5) * 15 - 10,
+                            size: Math.random() * 25 + 10,
+                            rotation: Math.random() * Math.PI * 2,
+                            rotSpeed: (Math.random() - 0.5) * 0.3
+                        });
+                    }
+                    
+                    impactData = {
+                        impactAngle: impactAngle * 180 / Math.PI,
+                        impactVelocity: impactSpeed,
+                        impactKineticEnergy: impactKE,
+                        verticalFactor: angleFactor,
+                        massFactor
+                    };
+
+                    saveTrajectory(true, wallDamage, impactData);
+                    state.projectile = null;
+                    resetFire();
+                    return;
+                }
+
+                if (p.y > trebuchet.groundY) {
+                    const impactAngle = Math.abs(Math.atan2(p.vy, p.vx));
+                    const impactSpeed = Math.sqrt(p.vx * p.vx + p.vy * p.vy) * 10 / SCALE;
+                    const impactKE = 0.5 * p.mass * impactSpeed * impactSpeed;
+                    
+                    impactData = {
+                        impactAngle: impactAngle * 180 / Math.PI,
+                        impactVelocity: impactSpeed,
+                        impactKineticEnergy: impactKE
+                    };
+                    
+                    for (let i = 0; i < 10; i++) {
+                        state.wallDamageBlocks.push({
+                            x: p.x + (Math.random() - 0.5) * 50,
+                            y: trebuchet.groundY - 10,
+                            vx: (Math.random() - 0.5) * 10,
+                            vy: -Math.random() * 8 - 3,
+                            size: Math.random() * 15 + 8,
+                            rotation: Math.random() * Math.PI * 2,
+                            rotSpeed: (Math.random() - 0.5) * 0.2
+                        });
+                    }
+                    
+                    saveTrajectory(false, 0, impactData);
+                    state.projectile = null;
+                    resetFire();
+                    return;
+                }
+
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        function saveTrajectory(hitWall, wallDamage, impactData = {}) {
+            const physics = calculatePhysics();
+            const trajectoryData = {
+                weapon_id: state.currentWeaponId,
+                ancient_weapon_id: state.ancientWeaponId,
+                startX: trebuchet.x,
+                startY: trebuchet.pivotY,
+                velocityX: physics.v0x,
+                velocityY: physics.v0y,
+                maxHeight: physics.maxHeight,
+                range: physics.range,
+                impactPower: physics.impactPower,
+                hitWall: hitWall,
+                wallDamage: wallDamage,
+                releaseVelocity: physics.releaseVelocity,
+                launchAngle: state.launchAngle,
+                potentialEnergy: physics.potentialEnergy,
+                kineticEnergy: physics.kineticEnergy,
+                swingAngle: (state.targetArmAngle + Math.PI / 6) * 180 / Math.PI,
+                impactAngle: impactData.impactAngle || 0,
+                impactVelocity: impactData.impactVelocity || 0,
+                impactKineticEnergy: impactData.impactKineticEnergy || 0,
+                verticalFactor: impactData.verticalFactor || 1,
+                airResistanceEnabled: state.airResistanceEnabled,
+                dragForce: state.airResistanceEnabled ? 0.5 * 1.225 * 0.47 * 0.1 * physics.releaseVelocity * physics.releaseVelocity : 0,
+                reynoldsNumber: physics.releaseVelocity * 0.1 / 1.5e-5,
+                snapshot: JSON.stringify(state.trajectory.slice(0, 200))
+            };
+
+            fetch('/api/trajectories', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(trajectoryData)
+            }).then(() => loadHistory());
+        }
+
+        function resetFire() {
+            state.isFiring = false;
+            state.isArmAnimating = false;
+            state.armAnimationProgress = 0;
+            fireBtn.disabled = false;
+            trebuchet.armAngle = -Math.PI / 6;
+            document.getElementById('wallHealthBar').style.width = 
+                (state.wallHealth / state.wallMaxHealth * 100) + '%';
+            document.getElementById('wallHealthText').textContent = 
+                `${Math.round(state.wallHealth)} / ${state.wallMaxHealth}`;
+        }
+
+        function reset() {
+            state.wallHealth = state.wallMaxHealth;
+            state.wallDamageBlocks = [];
+            state.projectile = null;
+            state.trajectory = [];
+            state.isFiring = false;
+            state.isArmAnimating = false;
+            state.armAnimationProgress = 0;
+            fireBtn.disabled = false;
+            trebuchet.armAngle = -Math.PI / 6;
+            document.getElementById('wallHealthBar').style.width = '100%';
+            document.getElementById('wallHealthText').textContent = `100 / 100`;
+        }
+
+        async function saveWeapon() {
+            const name = document.getElementById('weaponName').value;
+            const data = {
+                name: name,
+                ancient_weapon_id: state.ancientWeaponId,
+                counterweight: state.counterweight,
+                armLength: state.armLength,
+                projectileWeight: state.projectileWeight
+            };
+
+            try {
+                const res = await fetch('/api/weapons', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                state.currentWeaponId = result.id;
+                alert('✅ 兵器配置已保存！');
+            } catch (e) {
+                alert('❌ 保存失败: ' + e.message);
+            }
+        }
+
+        async function loadAncientWeapons() {
+            try {
+                const res = await fetch('/api/ancient-weapons');
+                ancientWeapons = await res.json();
+                
+                const select = document.getElementById('ancientWeaponSelect');
+                select.innerHTML = '<option value="">选择古代兵器...</option>';
+                ancientWeapons.forEach(w => {
+                    const option = document.createElement('option');
+                    option.value = w.id;
+                    option.textContent = `${w.name} (${w.era}) - 威力: ${w.damageRating}`;
+                    select.appendChild(option);
+                });
+            } catch (e) {
+                console.error('加载古代兵器失败:', e);
+            }
+        }
+
+        function showWeaponDetail(weapon) {
+            const detail = document.getElementById('weaponDetail');
+            detail.style.display = 'block';
+            
+            document.getElementById('weaponDetailName').textContent = weapon.name;
+            document.getElementById('weaponDetailDesc').textContent = weapon.description;
+            document.getElementById('weaponEra').textContent = weapon.era;
+            document.getElementById('weaponOrigin').textContent = weapon.origin;
+            document.getElementById('weaponCw').textContent = weapon.counterweight + ' kg';
+            document.getElementById('weaponArm').textContent = weapon.armLength + ' m';
+            document.getElementById('weaponProj').textContent = weapon.projectileWeight + ' kg';
+            document.getElementById('weaponDamage').textContent = weapon.damageRating;
+        }
+
+        function applyAncientWeapon(weapon) {
+            state.ancientWeaponId = weapon.id;
+            state.counterweight = Math.max(100, weapon.counterweight);
+            state.armLength = Math.max(5, weapon.armLength);
+            state.projectileWeight = Math.max(20, weapon.projectileWeight);
+            
+            counterweightSlider.value = state.counterweight;
+            armLengthSlider.value = state.armLength;
+            projectileWeightSlider.value = state.projectileWeight;
+            
+            document.getElementById('counterweightValue').textContent = state.counterweight + ' kg';
+            document.getElementById('armLengthValue').textContent = state.armLength + ' m';
+            document.getElementById('projectileWeightValue').textContent = state.projectileWeight + ' kg';
+            document.getElementById('weaponName').value = weapon.name;
+            document.getElementById('currentWeaponDisplay').textContent = `当前兵器: ${weapon.name}`;
+            
+            updateStats();
+            
+            alert(`✅ 已应用「${weapon.name}」参数！\n${weapon.historical_significance}`);
+        }
+
+        async function loadHistory() {
+            try {
+                const res = await fetch('/api/trajectories?limit=10');
+                const data = await res.json();
+                
+                const list = document.getElementById('historyList');
+                if (data.length === 0) {
+                    list.innerHTML = '<div style="color: #888; text-align: center; padding: 20px;">暂无发射记录</div>';
+                    return;
+                }
+                
+                list.innerHTML = data.map(t => `
+                    <div style="padding: 8px; border-bottom: 1px solid #333; cursor: pointer;" 
+                         onclick="showTrajectoryDetail(${JSON.stringify(t).replace(/"/g, '&quot;')})">
+                        <div style="color: #ffd700;">${t.weapon_name || t.ancient_weapon_name || '未知兵器'}</div>
+                        <div style="font-size: 11px; color: #aaa;">
+                            射程: ${t.range.toFixed(1)}m | 威力: ${t.impactPower.toFixed(1)}kJ
+                            ${t.hitWall ? '<span style="color: #ff4444;">| 💥 命中!</span>' : ''}
+                        </div>
+                        <div style="font-size: 10px; color: #666;">
+                            ${new Date(t.created_at).toLocaleString()}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('加载历史失败:', e);
+            }
+        }
+
+        function showTrajectoryDetail(t) {
+            alert(`📊 发射详情\n\n兵器: ${t.weapon_name || t.ancient_weapon_name || '未知'}\n射程: ${t.range.toFixed(1)} m\n威力: ${t.impactPower.toFixed(1)} kJ\n最大高度: ${t.maxHeight.toFixed(1)} m\n撞击角度: ${(t.impactAngle || 0).toFixed(1)}°\n撞击动能: ${((t.impactKineticEnergy || 0) / 1000).toFixed(1)} kJ\n${t.hitWall ? `城墙伤害: ${(t.wallDamage || 0).toFixed(1)}\n` : ''}时间: ${new Date(t.created_at).toLocaleString()}`);
+        }
+
+        async function loadComparison() {
+            try {
+                const res = await fetch('/api/performance/ancient-compare');
+                const data = await res.json();
+                
+                const container = document.getElementById('ancientComparison');
+                const maxDamage = Math.max(...data.map(d => d.damageRating));
+                
+                container.innerHTML = data.map((w, i) => `
+                    <div style="margin-bottom: 8px;">
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px;">
+                            <span style="color: #ffd700;">${i + 1}. ${w.name}</span>
+                            <span style="color: #888;">${w.era}</span>
+                        </div>
+                        <div class="comparison-bar">
+                            <div class="comparison-fill" style="width: ${(w.damageRating / maxDamage * 100)}%"></div>
+                            <span class="comparison-label">${w.type === 'trebuchet' ? '配重式' : '人力式'}</span>
+                            <span class="comparison-value">${w.damageRating}</span>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; font-size: 10px; color: #888; margin-top: 3px;">
+                            <span>射程: ${w.maxRange}m</span>
+                            <span>人员: ${w.crewSize}人</span>
+                            <span>装填: ${w.reloadTime}s</span>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.error('加载对比失败:', e);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/stats/summary');
+                const data = await res.json();
+                
+                document.getElementById('statAncient').textContent = data.ancientWeapons;
+                document.getElementById('statUser').textContent = data.userWeapons;
+                document.getElementById('statTotal').textContent = data.totalTrajectories;
+                document.getElementById('statAvgPower').textContent = data.avgImpactPower.toFixed(1) + ' kJ';
+                document.getElementById('statMaxRange').textContent = data.maxRange.toFixed(1) + ' m';
+            } catch (e) {
+                console.error('加载统计失败:', e);
+            }
+        }
+
+        async function runBatchTest() {
+            const angles = [30, 40, 45, 50, 60];
+            const results = [];
+            
+            fireBtn.disabled = true;
+            fireBtn.textContent = '🧪 测试中...';
+            
+            for (const angle of angles) {
+                state.launchAngle = angle;
+                launchAngleSlider.value = angle;
+                document.getElementById('launchAngleValue').textContent = angle + '°';
+                
+                const physics = calculatePhysics();
+                results.push({
+                    angle,
+                    range: physics.range,
+                    power: physics.impactPower,
+                    efficiency: physics.efficiency
+                });
+                
+                await new Promise(r => setTimeout(r, 300));
+            }
+            
+            fireBtn.disabled = false;
+            fireBtn.textContent = '🔥 发射';
+            
+            let report = '🧪 批量测试报告 (角度-射程)\n\n';
+            results.forEach(r => {
+                report += `${r.angle}°: ${r.range.toFixed(1)}m | ${r.power.toFixed(1)}kJ | 效率 ${(r.efficiency * 100).toFixed(1)}%\n`;
+            });
+            
+            const best = results.reduce((a, b) => a.range > b.range ? a : b);
+            report += `\n🏆 最佳角度: ${best.angle}° (射程 ${best.range.toFixed(1)}m)`;
+            
+            alert(report);
+        }
+
+        function gameLoop() {
+            state.animationFrame++;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBackground();
+            drawWall();
+            drawTrebuchet();
+            drawProjectile();
+            animateDamageBlocks();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+            });
+        });
+
+        counterweightSlider.addEventListener('input', (e) => {
+            state.counterweight = parseInt(e.target.value);
+            document.getElementById('counterweightValue').textContent = state.counterweight + ' kg';
+            document.getElementById('currentWeaponDisplay').textContent = '当前兵器: 自定义配置';
+            state.ancientWeaponId = null;
+            updateStats();
+        });
+
+        armLengthSlider.addEventListener('input', (e) => {
+            state.armLength = parseFloat(e.target.value);
+            document.getElementById('armLengthValue').textContent = state.armLength + ' m';
+            document.getElementById('currentWeaponDisplay').textContent = '当前兵器: 自定义配置';
+            state.ancientWeaponId = null;
+            updateStats();
+        });
+
+        projectileWeightSlider.addEventListener('input', (e) => {
+            state.projectileWeight = parseInt(e.target.value);
+            document.getElementById('projectileWeightValue').textContent = state.projectileWeight + ' kg';
+            document.getElementById('currentWeaponDisplay').textContent = '当前兵器: 自定义配置';
+            state.ancientWeaponId = null;
+            updateStats();
+        });
+
+        launchAngleSlider.addEventListener('input', (e) => {
+            state.launchAngle = parseInt(e.target.value);
+            document.getElementById('launchAngleValue').textContent = state.launchAngle + '°';
+            updateStats();
+        });
+
+        airResistanceCheck.addEventListener('change', (e) => {
+            state.airResistanceEnabled = e.target.checked;
+            updateStats();
+        });
+
+        document.getElementById('ancientWeaponSelect').addEventListener('change', (e) => {
+            const id = parseInt(e.target.value);
+            if (id) {
+                const weapon = ancientWeapons.find(w => w.id === id);
+                if (weapon) {
+                    showWeaponDetail(weapon);
+                }
+            } else {
+                document.getElementById('weaponDetail').style.display = 'none';
+            }
+        });
+
+        document.getElementById('applyWeaponBtn').addEventListener('click', () => {
+            const id = parseInt(document.getElementById('ancientWeaponSelect').value);
+            const weapon = ancientWeapons.find(w => w.id === id);
+            if (weapon) {
+                applyAncientWeapon(weapon);
+            }
+        });
+
+        fireBtn.addEventListener('click', fire);
+        resetBtn.addEventListener('click', reset);
+        saveBtn.addEventListener('click', saveWeapon);
+        testBtn.addEventListener('click', runBatchTest);
+        document.getElementById('loadCompareBtn').addEventListener('click', loadComparison);
+        document.getElementById('loadStatsBtn').addEventListener('click', loadStats);
+
+        updateStats();
+        loadAncientWeapons();
+        loadHistory();
+        loadStats();
+        gameLoop();
+    </script>
+</body>
+</html>
